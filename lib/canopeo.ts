@@ -6,25 +6,34 @@ export type RgbPlanes = [ArrayLike<number>, ArrayLike<number>, ArrayLike<number>
 
 /** Scale RGB to 0–255 digital numbers so the Canopeo thresholds stay valid. */
 export function rgbScale(rgb: RgbPlanes, valid: Uint8Array) {
-  const samples: number[] = [];
   const count = valid.length;
   let any = false;
-  for (let i = 0; i < count; i++) if (valid[i]) any = true;
+  for (let i = 0; i < count; i++) {
+    if (valid[i]) {
+      any = true;
+      break;
+    }
+  }
+  const samples = new Float64Array(count * 3);
+  let n = 0;
+  let integral = true;
   for (let band = 0; band < 3; band++) {
     const plane = rgb[band];
     for (let i = 0; i < count; i++) {
       if (any && !valid[i]) continue;
       const value = plane[i];
-      if (Number.isFinite(value)) samples.push(value);
+      if (!Number.isFinite(value)) continue;
+      samples[n++] = value;
+      if (integral && (value < 0 || value > 65535 || value % 1 !== 0)) integral = false;
     }
   }
   let scale = 1;
-  if (samples.length) {
-    samples.sort((a, b) => a - b);
-    const index = (samples.length - 1) * 0.99;
+  if (n) {
+    const index = (n - 1) * 0.99;
     const lo = Math.floor(index);
     const hi = Math.ceil(index);
-    const peak = lo === hi ? samples[lo] : samples[lo] * (hi - index) + samples[hi] * (index - lo);
+    const [low, high] = integral ? rankedIntegers(samples, n, lo, hi) : rankedSorted(samples, n, lo, hi);
+    const peak = lo === hi ? low : low * (hi - index) + high * (index - lo);
     if (Number.isFinite(peak) && peak > 0) {
       if (peak <= 1.5) scale = 255;
       else if (peak <= 255.5) scale = 1;
@@ -32,6 +41,25 @@ export function rgbScale(rgb: RgbPlanes, valid: Uint8Array) {
     }
   }
   return scale;
+}
+
+/** The lo-th and hi-th smallest values of 8- or 16-bit integer samples, by histogram. */
+function rankedIntegers(samples: Float64Array, n: number, lo: number, hi: number): [number, number] {
+  const counts = new Uint32Array(65536);
+  for (let i = 0; i < n; i++) counts[samples[i]] += 1;
+  let seen = 0;
+  let low = Number.NaN;
+  for (let value = 0; value < counts.length; value++) {
+    seen += counts[value];
+    if (Number.isNaN(low) && seen > lo) low = value;
+    if (seen > hi) return [low, value];
+  }
+  return [low, low];
+}
+
+function rankedSorted(samples: Float64Array, n: number, lo: number, hi: number): [number, number] {
+  const sorted = samples.subarray(0, n).sort();
+  return [sorted[lo], sorted[hi]];
 }
 
 /** Patrignani & Ochsner Canopeo. `valid` is 1 where the RGB pixel can be used. */

@@ -4,6 +4,55 @@ import type { Structure } from "@/lib/bridge";
 export function dilate(input: Uint8Array, width: number, height: number, structure: Structure) {
   const { data, size } = structure;
   const origin = (size / 2) | 0;
+  // Each structure row of a disc or ellipse is one contiguous span, so a row prefix sum
+  // answers "any input pixel under this span" in constant time.
+  const spans: [number, number, number][] = [];
+  for (let sy = 0; sy < size; sy++) {
+    let lo = -1;
+    let hi = -1;
+    for (let sx = 0; sx < size; sx++) {
+      if (!data[sy * size + sx]) continue;
+      if (lo < 0) lo = sx;
+      else if (sx !== hi + 1) return dilateNaive(input, width, height, structure);
+      hi = sx;
+    }
+    if (lo >= 0) spans.push([sy - origin, lo - origin, hi - origin]);
+  }
+  const stride = width + 1;
+  const prefix = new Int32Array(height * stride);
+  for (let row = 0; row < height; row++) {
+    let sum = 0;
+    const base = row * stride;
+    const inBase = row * width;
+    for (let col = 0; col < width; col++) {
+      sum += input[inBase + col] ? 1 : 0;
+      prefix[base + col + 1] = sum;
+    }
+  }
+  const out = new Uint8Array(input.length);
+  for (let row = 0; row < height; row++) {
+    for (let col = 0; col < width; col++) {
+      for (let k = 0; k < spans.length; k++) {
+        const span = spans[k];
+        const y = row + span[0];
+        if (y < 0 || y >= height) continue;
+        const x0 = Math.max(0, col + span[1]);
+        const x1 = Math.min(width - 1, col + span[2]);
+        if (x1 < x0) continue;
+        const base = y * stride;
+        if (prefix[base + x1 + 1] - prefix[base + x0] > 0) {
+          out[row * width + col] = 1;
+          break;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+function dilateNaive(input: Uint8Array, width: number, height: number, structure: Structure) {
+  const { data, size } = structure;
+  const origin = (size / 2) | 0;
   const out = new Uint8Array(input.length);
   for (let row = 0; row < height; row++) {
     for (let col = 0; col < width; col++) {

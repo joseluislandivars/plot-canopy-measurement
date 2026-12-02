@@ -14,6 +14,8 @@ export function sampleNearest(
 ) {
   const out = new Float64Array(destWidth * destHeight);
   out.fill(Number.NaN);
+  // Float32 rasters store nodata rounded to single precision; compare both ways.
+  const nodata32 = nodata == null ? null : Math.fround(nodata);
   for (let row = 0; row < destHeight; row++) {
     for (let col = 0; col < destWidth; col++) {
       let x = dest.c + (col + 0.5) * dest.a + (row + 0.5) * dest.b;
@@ -28,7 +30,7 @@ export function sampleNearest(
       const sourceRow = Math.floor(rowF);
       if (sourceCol < 0 || sourceRow < 0 || sourceCol >= sourceWidth || sourceRow >= sourceHeight) continue;
       const value = source[sourceRow * sourceWidth + sourceCol];
-      if (!Number.isFinite(value) || (nodata != null && value === nodata)) continue;
+      if (!Number.isFinite(value) || (nodata != null && (value === nodata || Math.fround(value) === nodata32))) continue;
       out[row * destWidth + col] = value;
     }
   }

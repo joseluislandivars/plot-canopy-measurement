@@ -2,7 +2,7 @@ import JSZip from "jszip";
 import { combine, parseDbf, parseShp } from "shpjs";
 import { crsFromParts, epsgFromText, type Crs } from "@/lib/crs";
 import { PlotError } from "@/lib/errors";
-import { asGeom, isEmptyGeom, isValidGeom, type Geom } from "@/lib/geometry";
+import { asGeom, bboxOf, isEmptyGeom, isValidGeom, type Geom } from "@/lib/geometry";
 import type { Scalar } from "@/lib/measure";
 
 export type PlotFeature = {
@@ -71,18 +71,25 @@ async function loadGeoJSON(bytes: ArrayBuffer) {
     throw new PlotError("Provide a GeoJSON file or a zipped shapefile (.zip).");
   }
   const record = parsed as { type?: string; crs?: { properties?: { name?: string } }; features?: unknown[]; geometry?: unknown; properties?: unknown };
-  const crs = crsFromGeoJSON(record);
-  if (!crs) throw new PlotError("Plot boundary has no coordinate system. Save it with a CRS and try again.");
   const raw = record.type === "FeatureCollection" ? record.features ?? [] : record.type === "Feature" ? [record] : record.type === "Polygon" || record.type === "MultiPolygon" ? [{ type: "Feature", geometry: record, properties: {} }] : [];
   const features = raw.map((item) => featureFrom(item as { geometry?: unknown; properties?: unknown }));
   if (!features.length) throw new PlotError("No plots in the boundary file.");
+  const crs = crsFromGeoJSON(record, features);
+  if (!crs?.proj4) throw new PlotError("Plot boundary has no coordinate system. Save it with a CRS and try again.");
   return { features, crs };
 }
 
-function crsFromGeoJSON(record: { crs?: { properties?: { name?: string } } }) {
+function crsFromGeoJSON(record: { crs?: { properties?: { name?: string } } }, features: PlotFeature[]) {
   const name = record.crs?.properties?.name;
-  if (!name) return null;
+  // RFC 7946: a GeoJSON without a crs member is WGS84 longitude/latitude (CRS84).
+  if (!name) return features.every((feature) => looksLonLat(feature.geometry)) ? crsFromParts(4326, null) : null;
+  if (/CRS:?84\b|OGC:(?:1\.3:)?CRS84/i.test(name)) return crsFromParts(4326, null);
   return crsFromParts(epsgFromText(name), name);
+}
+
+function looksLonLat(geometry: Geom) {
+  const [minX, minY, maxX, maxY] = bboxOf(geometry);
+  return minX >= -180 && maxX <= 180 && minY >= -90 && maxY <= 90;
 }
 
 async function loadShapefile(bytes: ArrayBuffer) {
@@ -118,9 +125,8 @@ async function loadShapefile(bytes: ArrayBuffer) {
   return { features, crs };
 }
 
-function findSibling(names: string[], shpPath: string, suffix: string) {
-  const base = shpPath.slice(0, -4);
-  const wanted = `${base}.${suffix}`.toLowerCase();
+function findSibling(names: string[], stem: string, suffix: string) {
+  const wanted = `${stem}.${suffix}`.toLowerCase();
   return names.find((name) => name.toLowerCase() === wanted);
 }
 

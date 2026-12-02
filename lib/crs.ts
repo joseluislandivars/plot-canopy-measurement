@@ -17,6 +17,16 @@ export function epsgFromText(value: string | null | undefined) {
   if (matches.length) return Number(matches[matches.length - 1][1]);
   const urn = value.match(/(?:EPSG|epsg)(?::|::)(\d+)/);
   if (urn) return Number(urn[1]);
+  // ESRI .prj files carry no AUTHORITY; recognise the common UTM names.
+  const utm = /PROJCS\s*\[\s*"(WGS_1984|WGS_84|NAD_1983)_UTM_Zone_(\d{1,2})([NS])"/i.exec(value);
+  if (utm) {
+    const zone = Number(utm[2]);
+    const south = utm[3].toUpperCase() === "S";
+    if (zone >= 1 && zone <= 60) {
+      if (utm[1].toUpperCase().startsWith("NAD")) return !south && zone <= 23 ? 26900 + zone : null;
+      return (south ? 32700 : 32600) + zone;
+    }
+  }
   return null;
 }
 
@@ -50,6 +60,22 @@ function stripOuter(wkt: string, name: string) {
   return null;
 }
 
+function removeBlock(wkt: string, name: string) {
+  const start = wkt.toUpperCase().indexOf(name.toUpperCase());
+  if (start < 0) return wkt;
+  const bracket = wkt.indexOf("[", start);
+  if (bracket < 0) return wkt;
+  let depth = 0;
+  for (let i = bracket; i < wkt.length; i++) {
+    if (wkt[i] === "[") depth += 1;
+    else if (wkt[i] === "]") {
+      depth -= 1;
+      if (depth === 0) return wkt.slice(0, start) + wkt.slice(i + 1);
+    }
+  }
+  return wkt;
+}
+
 function paramsOf(body: string) {
   const out: Record<string, number> = {};
   const re = /PARAMETER\s*\[\s*"([^"]+)"\s*,\s*([+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\s*\]/gi;
@@ -67,7 +93,7 @@ function datumOf(wkt: string) {
 export function unitOfProjected(wkt: string): LinearUnit {
   const proj = stripOuter(wkt, "PROJCS");
   const body = proj ?? wkt;
-  const withoutGeog = body.replace(/GEOGCS\s*\[[\s\S]*\]\s*,?/i, "");
+  const withoutGeog = removeBlock(body, "GEOGCS");
   const match = /UNIT\s*\[\s*"([^"]+)"\s*,\s*([+-]?\d+(?:\.\d+)?)\s*\]/i.exec(withoutGeog);
   if (!match) {
     if (/degree/i.test(wkt) && !/PROJCS/i.test(wkt)) return "degree";
