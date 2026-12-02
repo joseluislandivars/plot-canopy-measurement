@@ -18,9 +18,7 @@ import type { ResultPlot, RunResult } from "@/lib/run";
 type PairSlot = {
   key: number;
   rgb: File | null;
-  rgbOvr: File | null;
   chm: File | null;
-  chmOvr: File | null;
 };
 
 type Preset = "rice" | "peanut" | "custom";
@@ -31,7 +29,7 @@ export function PlotApp() {
   const t = useT();
   const fillText = useFill();
   useDocumentLanguage();
-  const [pairs, setPairs] = useState<PairSlot[]>([{ key: 1, rgb: null, rgbOvr: null, chm: null, chmOvr: null }]);
+  const [pairs, setPairs] = useState<PairSlot[]>([{ key: 1, rgb: null, chm: null }]);
   const [boundary, setBoundary] = useState<File | null>(null);
   const [plotCount, setPlotCount] = useState<number | null>(null);
   const [fields, setFields] = useState<string[]>([]);
@@ -98,7 +96,7 @@ export function PlotApp() {
 
   async function run() {
     const ready = pairs.filter((pair) => pair.rgb && pair.chm);
-    if (!boundary || !ready.length || ready.length !== pairs.filter((pair) => pair.rgb || pair.chm || pair.rgbOvr || pair.chmOvr).length) {
+    if (!boundary || !ready.length || ready.length !== pairs.filter((pair) => pair.rgb || pair.chm).length) {
       toast.error(t(boundary ? "Each pair needs an RGB mosaic and a canopy height model." : "Choose plots and one RGB mosaic with a canopy height model."));
       return;
     }
@@ -151,16 +149,14 @@ export function PlotApp() {
       pairs: ready.map((pair) => ({
         name: pair.rgb?.name ?? "mosaic",
         rgb: pair.rgb,
-        rgbOvr: pair.rgbOvr,
         chm: pair.chm,
-        chmOvr: pair.chmOvr,
       })),
     });
   }
 
   function clearAll() {
     workerRef.current?.terminate();
-    setPairs([{ key: nextKey.current++, rgb: null, rgbOvr: null, chm: null, chmOvr: null }]);
+    setPairs([{ key: nextKey.current++, rgb: null, chm: null }]);
     setBoundary(null);
     setPlotCount(null);
     setFields([]);
@@ -239,99 +235,104 @@ export function PlotApp() {
             <h1 className="text-lg font-semibold tracking-tight">Plot</h1>
             <span className="text-xs text-muted">{t("Files stay in this browser.")}</span>
           </div>
-          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto px-4 py-3">
-            <FileSlot label={t("Plots")} hint={t("GeoJSON or a zipped shapefile. Row and column become ids such as R01_C02 when they are present.")} file={boundary} accept=".geojson,.json,.zip" onFile={(file) => void chooseBoundary(file)} />
-            {plotCount != null ? <p className="text-xs text-muted">{fillText("{n} plots", { n: plotCount })}</p> : null}
-            {fields.length ? (
-              <label className="field">
-                <span>{t("Plot id")}</span>
-                <select value={idField} onChange={(event) => setIdField(event.target.value)}>
-                  <option value="">{t("Auto")}</option>
-                  {fields.map((field) => (
-                    <option key={field} value={field}>
-                      {field}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
-            <h2 className="text-sm font-medium">{t("Imagery")}</h2>
-            {pairs.map((pair, index) => (
-              <div key={pair.key} className="rounded-2xl bg-black/[0.03] p-2">
-                <div className="mb-1 flex items-center justify-between text-xs text-muted">
-                  <span>{fillText("Pair {k}", { k: index + 1 })}</span>
-                  {pairs.length > 1 ? (
-                    <button type="button" className="text-blue" onClick={() => setPairs((current) => current.filter((item) => item.key !== pair.key))}>
-                      {t("Remove")}
-                    </button>
-                  ) : null}
+          <div className="flex min-h-0 flex-1 flex-col overflow-auto">
+            <div className="flex flex-col gap-2 px-4 py-3">
+              <FileSlot label={t("Plots")} hint={t("GeoJSON or a zipped shapefile. Row and column become ids such as R01_C02 when they are present.")} file={boundary} accept=".geojson,.json,.zip" onFile={(file) => void chooseBoundary(file)} />
+              {plotCount != null ? <p className="text-xs text-muted">{fillText("{n} plots", { n: plotCount })}</p> : null}
+              {fields.length ? (
+                <label className="field">
+                  <span>{t("Plot id")}</span>
+                  <select value={idField} onChange={(event) => setIdField(event.target.value)}>
+                    <option value="">{t("Auto")}</option>
+                    {fields.map((field) => (
+                      <option key={field} value={field}>
+                        {field}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+            </div>
+            <div className="flex flex-col gap-2 border-t border-black/5 px-4 py-3">
+              <h2 className="text-sm font-medium">{t("Imagery")}</h2>
+              {pairs.map((pair, index) => (
+                <div key={pair.key} className="rounded-2xl bg-black/[0.03] px-3 py-2">
+                  <div className="flex items-center justify-between text-xs text-muted">
+                    <span>{fillText("Pair {k}", { k: index + 1 })}</span>
+                    {pairs.length > 1 ? (
+                      <button type="button" className="text-blue" onClick={() => setPairs((current) => current.filter((item) => item.key !== pair.key))}>
+                        {t("Remove")}
+                      </button>
+                    ) : null}
+                  </div>
+                  <FileSlot label={t("RGB mosaic")} hint={t("GeoTIFF")} file={pair.rgb} accept=".tif,.tiff" onFile={(file) => updatePair(pair.key, { rgb: file })} />
+                  <FileSlot label={t("Canopy height model")} hint={t("GeoTIFF")} file={pair.chm} accept=".tif,.tiff" onFile={(file) => updatePair(pair.key, { chm: file })} />
                 </div>
-                <FileSlot label={t("RGB mosaic")} hint={t("GeoTIFF. An external .ovr is optional.")} file={pair.rgb} accept=".tif,.tiff" onFile={(file) => updatePair(pair.key, { rgb: file })} />
-                <FileSlot label={t("RGB overview")} hint={t("Optional")} file={pair.rgbOvr} accept=".ovr,.tif,.tiff" onFile={(file) => updatePair(pair.key, { rgbOvr: file })} />
-                <FileSlot label={t("Canopy height model")} hint={t("GeoTIFF")} file={pair.chm} accept=".tif,.tiff" onFile={(file) => updatePair(pair.key, { chm: file })} />
-                <FileSlot label={t("CHM overview")} hint={t("Optional")} file={pair.chmOvr} accept=".ovr,.tif,.tiff" onFile={(file) => updatePair(pair.key, { chmOvr: file })} />
-              </div>
-            ))}
-            <Button
-              size="sm"
-              onClick={() => setPairs((current) => [...current, { key: nextKey.current++, rgb: null, rgbOvr: null, chm: null, chmOvr: null }])}
-            >
-              {t("Add a pair")}
-            </Button>
-            <h2 className="text-sm font-medium">{t("Settings")}</h2>
-            <div className="flex flex-wrap gap-2" role="group" aria-label={t("Preset")}>
-              {(
-                [
-                  ["rice", "Rice"],
-                  ["peanut", "Peanut"],
-                  ["custom", "Custom"],
-                ] as const
-              ).map(([id, label]) => (
-                <button key={id} type="button" className={preset === id ? "h-8 rounded-full bg-blue px-3 text-sm text-white" : "h-8 rounded-full bg-black/5 px-3 text-sm"} onClick={() => applyPreset(id)}>
-                  {t(label)}
-                </button>
               ))}
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <NumberField label={t("Minimum height (m)")} hint={t("Pixels at or above this height are kept.")} value={minHeight} onChange={(value) => editSetting("height", value)} />
-              <NumberField label={t("Buffer (m)")} hint={t("Extra distance around each plot before the length search.")} value={buffer} onChange={(value) => editSetting("buffer", value)} />
-              <NumberField label={t("Search length (m)")} hint={t("Long-axis distance centered on the plot.")} value={searchLength} onChange={(value) => editSetting("search", value)} />
-              <label className="field col-span-2">
-                <span>{t("Field name")}</span>
-                <input value={fieldName} maxLength={80} onChange={(event) => setFieldName(event.target.value)} />
-                <span>{t("Optional label copied into the results.")}</span>
-              </label>
-            </div>
-            <details className="rounded-2xl bg-black/[0.03] px-3 py-2">
-              <summary className="cursor-pointer text-sm">{t("Advanced")}</summary>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                <NumberField label={t("Seed inset (m)")} hint={t("How far inside the plot the seed sits.")} value={seedInset} onChange={setSeedInset} />
-                <NumberField label={t("Bridge radius (m)")} hint={t("Joins nearby canopy pixels for grouping only.")} value={bridge} onChange={setBridge} />
-                <NumberField label={t("Minimum component (m²)")} hint={t("Drops pieces smaller than this area.")} value={minComponent} onChange={setMinComponent} />
-              </div>
-            </details>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={includeLines} onChange={(event) => setIncludeLines(event.target.checked)} />
-              {t("Include length lines")}
-            </label>
-            <div className="flex gap-2">
-              <Button variant="primary" className="flex-1" disabled={running} onClick={() => void run()}>
-                {running ? t("Measuring") : t("Measure")}
+              <Button
+                size="sm"
+                className="self-start"
+                onClick={() => setPairs((current) => [...current, { key: nextKey.current++, rgb: null, chm: null }])}
+              >
+                {t("Add a pair")}
               </Button>
-              <Button onClick={clearAll}>{t("Clear")}</Button>
             </div>
-            {progress ? (
-              <div>
-                <div className="mb-1 flex justify-between text-xs text-muted">
-                  <span>{fillText(progress.template, progress.values)}</span>
-                  <span>{Math.round(progress.pct)}%</span>
-                </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-black/10">
-                  <div className="h-full bg-blue" style={{ width: `${progress.pct}%` }} />
-                </div>
+            <div className="flex flex-col gap-3 border-t border-black/5 px-4 py-3">
+              <h2 className="text-sm font-medium">{t("Settings")}</h2>
+              <div className="flex flex-wrap gap-2" role="group" aria-label={t("Preset")}>
+                {(
+                  [
+                    ["rice", "Rice"],
+                    ["peanut", "Peanut"],
+                    ["custom", "Custom"],
+                  ] as const
+                ).map(([id, label]) => (
+                  <Button key={id} size="sm" variant={preset === id ? "primary" : "secondary"} aria-pressed={preset === id} onClick={() => applyPreset(id)}>
+                    {t(label)}
+                  </Button>
+                ))}
               </div>
-            ) : null}
-            <div className="border-t border-black/5 pt-3">
+              <div className="grid grid-cols-2 gap-2">
+                <NumberField label={t("Minimum height (m)")} hint={t("Pixels at or above this height are kept.")} value={minHeight} onChange={(value) => editSetting("height", value)} />
+                <NumberField label={t("Buffer (m)")} hint={t("Extra distance around each plot before the length search.")} value={buffer} onChange={(value) => editSetting("buffer", value)} />
+                <NumberField label={t("Search length (m)")} hint={t("Long-axis distance centered on the plot.")} value={searchLength} onChange={(value) => editSetting("search", value)} />
+                <label className="field col-span-2">
+                  <span>{t("Field name")}</span>
+                  <input value={fieldName} maxLength={80} onChange={(event) => setFieldName(event.target.value)} />
+                  <span>{t("Optional label copied into the results.")}</span>
+                </label>
+              </div>
+              <details className="rounded-2xl bg-black/[0.03] px-3 py-2 text-sm">
+                <summary className="cursor-pointer">{t("Advanced")}</summary>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <NumberField label={t("Seed inset (m)")} hint={t("How far inside the plot the seed sits.")} value={seedInset} onChange={setSeedInset} />
+                  <NumberField label={t("Bridge radius (m)")} hint={t("Joins nearby canopy pixels for grouping only.")} value={bridge} onChange={setBridge} />
+                  <NumberField label={t("Minimum component (m²)")} hint={t("Drops pieces smaller than this area.")} value={minComponent} onChange={setMinComponent} />
+                </div>
+              </details>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={includeLines} onChange={(event) => setIncludeLines(event.target.checked)} />
+                {t("Include length lines")}
+              </label>
+              <div className="flex gap-2">
+                <Button variant="primary" className="flex-1" disabled={running} onClick={() => void run()}>
+                  {running ? t("Measuring") : t("Measure")}
+                </Button>
+                <Button onClick={clearAll}>{t("Clear")}</Button>
+              </div>
+              {progress ? (
+                <div>
+                  <div className="mb-1 flex justify-between text-xs text-muted">
+                    <span>{fillText(progress.template, progress.values)}</span>
+                    <span>{Math.round(progress.pct)}%</span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-black/10">
+                    <div className="h-full bg-blue" style={{ width: `${progress.pct}%` }} />
+                  </div>
+                </div>
+              ) : null}
+            </div>
+            <div className="border-t border-black/5 px-4 py-3">
               <div className="mb-2 flex items-center justify-between">
                 <h2 className="text-sm font-medium">{t("Results")}</h2>
                 {median != null ? <span className="text-xs text-muted">{fillText("Median length {m} m", { m: median.toFixed(2) })}</span> : null}
@@ -398,7 +399,7 @@ export function PlotApp() {
           </div>
         </section>
       </div>
-      <div className="pointer-events-none absolute bottom-14 left-4 z-20 hidden items-center gap-3 rounded-full bg-white/90 px-3 py-1.5 text-xs text-ink shadow md:flex">
+      <div className="pointer-events-none absolute bottom-14 left-14 z-20 hidden items-center gap-3 rounded-full bg-white/90 px-3 py-1.5 text-xs text-ink shadow md:flex">
         <span>{t("Plots")}</span>
         <span className="h-0 w-6 border-t border-dashed border-ink" />
         <span className="text-[#c8960a]">{t("Canopy")}</span>
@@ -456,7 +457,7 @@ function FileSlot({ label, hint, file, accept, onFile }: { label: string; hint: 
       </div>
       <label>
         <input className="sr-only" type="file" accept={accept} onChange={(event) => onFile(event.target.files?.[0] ?? null)} />
-        <span className="inline-flex h-8 max-w-28 items-center truncate rounded-full bg-black/5 px-3 text-[13px]">{file ? file.name.slice(0, 16) : t("Choose")}</span>
+        <span className="block h-8 max-w-32 cursor-pointer truncate rounded-full bg-black/5 px-3 text-[13px] leading-8 hover:bg-black/10">{file ? file.name : t("Choose")}</span>
       </label>
     </div>
   );

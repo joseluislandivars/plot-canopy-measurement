@@ -9,9 +9,7 @@ import { openRaster, previewRgb, readChmOnGrid, readRgbWindow, type OpenedRaster
 export type PairInput = {
   name: string;
   rgb: Blob;
-  rgbOvr: Blob | null;
   chm: Blob;
-  chmOvr: Blob | null;
 };
 
 export type RunInput = {
@@ -50,13 +48,13 @@ export async function runMeasurement(input: RunInput, onProgress: (pct: number, 
     const base = (pairIndex / input.pairs.length) * 100;
     const share = 100 / input.pairs.length;
     onProgress(base + share * 0.05, "Reading the mosaic", {});
-    const rgb = await openRaster(pair.rgb, pair.rgbOvr);
+    const rgb = await openRaster(pair.rgb);
     const problem = mosaicCrsError(rgb.crs);
     if (problem) throw new PlotError(problem);
     if (rgb.samples < 3) throw new PlotError("RGB mosaics need at least 3 bands.");
     if (!rgb.crs.proj4) throw new PlotError("This coordinate system cannot be used. Use a projected CRS in metres.");
     onProgress(base + share * 0.12, "Reading the height model", {});
-    const chm = await openRaster(pair.chm, pair.chmOvr);
+    const chm = await openRaster(pair.chm);
     if (chm.samples < 1 || (!chm.crs.proj4 && chm.crs.epsg == null && !chm.crs.wkt)) {
       throw new PlotError("The canopy height model must be georeferenced and have at least one band.");
     }

@@ -120,7 +120,7 @@ summary:focus-visible {
   overflow: hidden;
 }
 
-.results-sheet input,
+.results-sheet input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
 .results-sheet select {
   height: 36px;
   width: 100%;
@@ -155,6 +155,13 @@ summary:focus-visible {
 .field span {
   color: var(--color-muted);
   font-size: 12px;
+}
+
+.results-sheet input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  accent-color: var(--color-blue);
 }
 
 .file-row {

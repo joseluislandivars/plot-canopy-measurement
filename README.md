@@ -17,7 +17,7 @@ Open http://127.0.0.1:4721. No API key is required. `npm test` runs the unit tes
 
 - Choose plot polygons: a GeoJSON file or a zipped shapefile (`.shp`, `.shx`, `.dbf`, and `.prj`).
 - Pick the plot id field, or leave Auto. If the file has `row` and `col`, Auto builds ids such as `R01_C02`.
-- Add one or more pairs. Each pair is an RGB GeoTIFF and a canopy height model GeoTIFF. An external `.ovr` is optional, and the name should match the raster (`mosaic.tif` and `mosaic.tif.ovr`).
+- Add one or more pairs. Each pair is an RGB GeoTIFF and a canopy height model GeoTIFF.
 - Type a field name if you want it copied into the results.
 - Pick Rice or Peanut, or edit the numbers. Rice is 0.30 m height, 0.5 m buffer, and 7 m search. Peanut is 0.05 m, 1 m, and 7 m.
 - Run. The plots, the canopy extent, and the length lines draw on the orthomosaic. Flagged plots are marked in the table.
@@ -57,7 +57,7 @@ For each plot:
 5. Connected components that touch the seed and pass the minimum area are kept.
 6. Length and width are the canopy extent on the plot axes. The numbers written out are the geodesic length and width of those segments on WGS84. Area is the kept pixel count times the pixel area. Cover is the Canopeo share of the usable pixels in the owned region.
 
-Large rasters are read from an internal overview, or from an external `.ovr`, in windows. The measurement itself uses the full-resolution mosaic window for each plot. A full-size label raster is not built.
+Large rasters are read from an internal overview in windows. The measurement itself uses the full-resolution mosaic window for each plot. A full-size label raster is not built.
 
 ## Status flags
 

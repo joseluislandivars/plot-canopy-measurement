@@ -36,13 +36,13 @@ export type RgbPreview = {
 
 type Directory = { getValue(name: string): unknown };
 
-export async function openRaster(blob: Blob, overview: Blob | null): Promise<OpenedRaster> {
+/** Opens a GeoTIFF. Internal overviews, when present, are used for the map preview only. */
+export async function openRaster(blob: Blob): Promise<OpenedRaster> {
   const main = await imagesOf(blob, null);
   const full = main[0];
   if (!full) throw new PlotError("The raster could not be read.");
   const crs = crsOf(full.image);
   const levels = [...main];
-  if (overview) levels.push(...(await imagesOf(overview, full)));
   return {
     crs,
     width: full.width,
@@ -118,17 +118,19 @@ export async function previewRgb(source: OpenedRaster, box: BBox, maxSize = 960)
   const width = Math.max(1, Math.round(win.width * scale));
   const height = Math.max(1, Math.round(win.height * scale));
   if (width * height > MAX_WINDOW) return null;
+  const alpha = alphaIndex(source.full.image);
   const raw = await level.image.readRasters({
     window: [win.col, win.row, win.col + win.width, win.row + win.height],
-    samples: [0, 1, 2],
+    samples: alpha == null ? [0, 1, 2] : [0, 1, 2, alpha],
     width,
     height,
-    resampleMethod: "bilinear",
+    resampleMethod: "nearest",
     interleave: false,
   });
   const count = width * height;
   const rgb: RgbPlanes = [toFloat(raw[0], count), toFloat(raw[1], count), toFloat(raw[2], count)];
-  const valid = rgbValidity(rgb, [source.nodata, source.nodata, source.nodata], null, null, false);
+  const alphaPlane = alpha == null ? null : toFloat(raw[3], count);
+  const valid = rgbValidity(rgb, [source.nodata, source.nodata, source.nodata], null, alphaPlane, alpha != null);
   const gain = rgbScale(rgb, valid);
   const rgba = new Uint8Array(count * 4);
   for (let i = 0, j = 0; i < count; i++, j += 4) {
