@@ -50,7 +50,7 @@ export const ES: Record<string, string> = {
   Settings: "Ajustes",
   Preset: "Preajuste",
   Rice: "Arroz",
-  Peanut: "Cacahuate",
+  Peanut: "Maní",
   Custom: "Personalizado",
   "Minimum height (m)": "Altura mínima (m)",
   "Pixels at or above this height are kept.": "Se conservan los píxeles con esta altura o más.",
@@ -107,7 +107,7 @@ export const ES: Record<string, string> = {
   "A height model in another CRS is sampled onto the mosaic grid.":
     "Un modelo de altura en otro CRS se muestrea sobre la cuadrícula del mosaico.",
   "Rice is 0.30 m height, 0.5 m buffer, and 7 m search. Peanut is 0.05 m, 1 m, and 7 m.":
-    "Arroz usa 0,30 m de altura, 0,5 m de buffer y 7 m de búsqueda. Cacahuate usa 0,05 m, 1 m y 7 m.",
+    "Arroz usa 0,30 m de altura, 0,5 m de buffer y 7 m de búsqueda. Maní usa 0,05 m, 1 m y 7 m.",
   "No canopy means nothing passed the filters.": "Sin dosel quiere decir que nada pasó los filtros.",
   "May be clipped means the canopy reaches the end of the search.": "Posible recorte quiere decir que el dosel llega al final de la búsqueda.",
   "Low valid data means less than half of the search has usable pixels.": "Pocos datos válidos quiere decir que menos de la mitad de la búsqueda tiene píxeles útiles.",
@@ -139,9 +139,9 @@ export const ES: Record<string, string> = {
   "That ID field does not exist.": "Ese campo de id no existe.",
   "The RGB mosaic must be georeferenced.": "El mosaico RGB tiene que estar georreferenciado.",
   "The RGB mosaic uses geographic coordinates. Reproject it to a metre CRS such as UTM and try again.":
-    "El mosaico RGB está en coordenadas geográficas. Reproyectalo a un CRS en metros, como UTM, e inténtalo de nuevo.",
+    "El mosaico RGB está en coordenadas geográficas. Reproyéctalo a un CRS en metros, como UTM, e inténtalo de nuevo.",
   "The mosaic horizontal unit is not metres. Reproject it to metres and try again.":
-    "La unidad horizontal del mosaico no es el metro. Reproyectalo a metros e inténtalo de nuevo.",
+    "La unidad horizontal del mosaico no es el metro. Reproyéctalo a metros e inténtalo de nuevo.",
   "The canopy height model must be georeferenced and have at least one band.":
     "El modelo de altura del dosel tiene que estar georreferenciado y tener al menos una banda.",
   "RGB mosaics need at least 3 bands.": "El mosaico RGB necesita al menos 3 bandas.",
