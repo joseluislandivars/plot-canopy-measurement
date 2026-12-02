@@ -453,11 +453,11 @@ function FileSlot({ label, hint, file, accept, onFile }: { label: string; hint: 
     <div className="file-row">
       <div className="min-w-0">
         <div className="text-sm">{label}</div>
-        <div className="truncate text-xs text-muted">{file ? file.name : hint}</div>
+        <div className={file ? "truncate text-xs text-muted" : "text-xs leading-snug text-muted"}>{file ? file.name : hint}</div>
       </div>
       <label>
         <input className="sr-only" type="file" accept={accept} onChange={(event) => onFile(event.target.files?.[0] ?? null)} />
-        <span className="block h-8 max-w-32 cursor-pointer truncate rounded-full bg-black/5 px-3 text-[13px] leading-8 hover:bg-black/10">{file ? file.name : t("Choose")}</span>
+        <span className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-full bg-black/5 px-3 text-[13px]">{file ? file.name.slice(0, 18) : t("Choose")}</span>
       </label>
     </div>
   );

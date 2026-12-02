@@ -99,9 +99,8 @@ summary:focus-visible {
   top: max(0.75rem, var(--safe-top));
   left: max(0.75rem, var(--safe-left));
   display: flex;
-  width: min(420px, calc(100vw - 1.5rem - var(--safe-left) - var(--safe-right)));
+  width: min(400px, calc(100vw - 1.5rem - var(--safe-left) - var(--safe-right)));
   flex-direction: column;
-  align-items: flex-start;
   gap: 0.5rem;
   pointer-events: none;
 }
@@ -115,7 +114,7 @@ summary:focus-visible {
 }
 
 .results-sheet {
-  height: min(62dvh, 640px);
+  height: min(62dvh, 560px);
   width: 100%;
   overflow: hidden;
 }
@@ -129,6 +128,10 @@ summary:focus-visible {
   background: white;
   padding: 0 0.6rem;
   color: var(--color-ink);
+}
+
+.results-sheet select {
+  padding: 0 0.4rem;
 }
 
 @media (min-width: 768px) {
